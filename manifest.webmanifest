@@ -1,0 +1,13 @@
+{
+  "name": "OTP Vault",
+  "short_name": "OTP Vault",
+  "description": "Trình tạo mã 2FA chạy hoàn toàn trong trình duyệt",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121418",
+  "theme_color": "#2c64d8",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

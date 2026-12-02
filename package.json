@@ -1,0 +1,10 @@
+{
+  "name": "otp-vault",
+  "private": true,
+  "type": "module",
+  "description": "Client-side 2FA (TOTP/HOTP) generator for GitHub Pages",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "python3 -m http.server 8080"
+  }
+}

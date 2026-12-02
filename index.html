@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Trình tạo mã 2FA (TOTP/HOTP) chạy hoàn toàn trong trình duyệt, dữ liệu được mã hoá.">
+  <title>OTP Vault</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============ Khoá / tạo vault ============ -->
+<section id="lockScreen" class="screen center" hidden>
+  <div class="panel narrow">
+    <img src="icon.svg" alt="" class="logo">
+    <h1>OTP Vault</h1>
+
+    <form id="setupForm" hidden>
+      <p class="muted">Đặt mật khẩu chính để mã hoá các secret 2FA. Mật khẩu chỉ nằm trong máy bạn, <b>quên là mất dữ liệu</b>.</p>
+      <label for="setupPass">Mật khẩu chính</label>
+      <input id="setupPass" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="setupPass2">Nhập lại</label>
+      <input id="setupPass2" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="primary block" type="submit">Tạo vault</button>
+    </form>
+
+    <form id="unlockForm" hidden>
+      <label for="unlockPass">Mật khẩu chính</label>
+      <input id="unlockPass" type="password" autocomplete="current-password" required autofocus>
+      <button class="primary block" type="submit">Mở khoá</button>
+    </form>
+
+    <p id="lockError" class="error" role="alert"></p>
+    <button id="toQuick" class="link" type="button">Tạo mã nhanh, không lưu →</button>
+  </div>
+</section>
+
+<!-- ============ Tạo mã nhanh ============ -->
+<section id="quickScreen" class="screen center" hidden>
+  <div class="panel narrow">
+    <button id="quickBack" class="link" type="button">← Quay lại</button>
+    <h2>Tạo mã nhanh</h2>
+    <p class="muted">Dán secret base32 hoặc URI otpauth://. Không lưu gì cả.</p>
+    <label for="quickInput">Secret hoặc URI</label>
+    <input id="quickInput" class="mono" autocomplete="off" spellcheck="false" placeholder="JBSW Y3DP EHPK 3PXP">
+    <div id="quickOut" class="quick-out" hidden>
+      <div id="quickCode" class="code big" title="Bấm để copy"></div>
+      <div class="bar"><div id="quickBar"></div></div>
+    </div>
+    <p id="quickError" class="error"></p>
+  </div>
+</section>
+
+<!-- ============ Màn hình chính ============ -->
+<section id="mainScreen" class="screen" hidden>
+  <header class="top">
+    <h1 class="brand"><img src="icon.svg" alt="">OTP Vault</h1>
+    <div class="actions">
+      <button id="addBtn" class="primary" type="button" title="Thêm (N)">＋ Thêm</button>
+      <button id="menuBtn" type="button" title="Cài đặt" aria-label="Cài đặt">⋯</button>
+      <button id="lockBtn" type="button" title="Khoá (L)" aria-label="Khoá">🔒</button>
+    </div>
+  </header>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Tìm kiếm  ( / )" autocomplete="off">
+  </div>
+  <ul id="list" class="list"></ul>
+  <div id="empty" class="empty" hidden>
+    <p>Chưa có tài khoản nào.</p>
+    <button class="primary" type="button" data-open-add>Thêm tài khoản đầu tiên</button>
+  </div>
+</section>
+
+<!-- ============ Thêm tài khoản ============ -->
+<dialog id="addDlg">
+  <form method="dialog" class="dlg">
+    <header><h2>Thêm tài khoản</h2><button value="cancel" class="icon" aria-label="Đóng">✕</button></header>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-pane="paneScan" aria-selected="true">Quét QR</button>
+      <button type="button" role="tab" data-pane="paneUri">Dán URI</button>
+      <button type="button" role="tab" data-pane="paneManual">Nhập tay</button>
+    </div>
+
+    <div id="paneScan" class="pane">
+      <video id="video" playsinline muted hidden></video>
+      <div class="row">
+        <button id="camBtn" type="button">📷 Camera</button>
+        <button id="imgBtn" type="button">🖼 Chọn ảnh</button>
+      </div>
+      <input id="imgFile" type="file" accept="image/*" hidden>
+      <p class="muted small">Cũng có thể dán ảnh chụp màn hình (Ctrl+V). Hỗ trợ cả mã <b>Xuất tài khoản</b> của Google Authenticator.</p>
+      <p id="scanMsg" class="small"></p>
+    </div>
+
+    <div id="paneUri" class="pane" hidden>
+      <label for="uriInput">URI</label>
+      <textarea id="uriInput" rows="3" class="mono" spellcheck="false"
+        placeholder="otpauth://totp/GitHub:me?secret=...&#10;otpauth-migration://offline?data=..."></textarea>
+      <button id="uriAdd" class="primary block" type="button">Thêm</button>
+    </div>
+
+    <div id="paneManual" class="pane" hidden>
+      <div class="row">
+        <div><label for="mIssuer">Dịch vụ</label><input id="mIssuer" placeholder="GitHub"></div>
+        <div><label for="mAccount">Tài khoản</label><input id="mAccount" placeholder="me@example.com"></div>
+      </div>
+      <label for="mSecret">Secret (base32)</label>
+      <input id="mSecret" class="mono" autocomplete="off" spellcheck="false" placeholder="JBSW Y3DP EHPK 3PXP">
+      <details>
+        <summary>Tuỳ chọn nâng cao</summary>
+        <div class="row">
+          <div><label for="mType">Loại</label><select id="mType"><option value="totp">TOTP (thời gian)</option><option value="hotp">HOTP (bộ đếm)</option></select></div>
+          <div><label for="mAlgo">Thuật toán</label><select id="mAlgo"><option>SHA1</option><option>SHA256</option><option>SHA512</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="mDigits">Chữ số</label><select id="mDigits"><option>6</option><option>7</option><option>8</option></select></div>
+          <div><label for="mPeriod">Chu kỳ (giây)</label><input id="mPeriod" type="number" min="1" max="300" value="30"></div>
+        </div>
+      </details>
+      <button id="manualAdd" class="primary block" type="button">Thêm</button>
+    </div>
+    <p id="addError" class="error" role="alert"></p>
+  </form>
+</dialog>
+
+<!-- ============ Sửa ============ -->
+<dialog id="editDlg">
+  <form method="dialog" class="dlg">
+    <header><h2>Sửa tài khoản</h2><button value="cancel" class="icon" aria-label="Đóng">✕</button></header>
+    <label for="eIssuer">Dịch vụ</label><input id="eIssuer">
+    <label for="eAccount">Tài khoản</label><input id="eAccount">
+    <details>
+      <summary>Hiện secret / URI</summary>
+      <p id="eUri" class="mono small selectable"></p>
+    </details>
+    <div class="row">
+      <button id="eDelete" type="button" class="danger">Xoá</button>
+      <button id="eSave" type="button" class="primary">Lưu</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ============ Cài đặt ============ -->
+<dialog id="menuDlg">
+  <form method="dialog" class="dlg">
+    <header><h2>Cài đặt</h2><button value="cancel" class="icon" aria-label="Đóng">✕</button></header>
+    <h3>Sao lưu</h3>
+    <button id="exportEnc" type="button" class="block">⬇ Xuất bản sao lưu (đã mã hoá)</button>
+    <button id="importEnc" type="button" class="block">⬆ Nhập bản sao lưu…</button>
+    <input id="importFile" type="file" accept=".json,application/json" hidden>
+    <button id="exportPlain" type="button" class="block">Xuất danh sách URI (không mã hoá)</button>
+    <h3>Bảo mật</h3>
+    <label for="autoLock">Tự khoá sau khi không dùng</label>
+    <select id="autoLock">
+      <option value="60">1 phút</option><option value="300">5 phút</option>
+      <option value="900">15 phút</option><option value="0">Không tự khoá</option>
+    </select>
+    <label class="check"><input id="hideCodes" type="checkbox"> Ẩn mã cho đến khi bấm vào</label>
+    <button id="changePass" type="button" class="block">Đổi mật khẩu chính</button>
+    <button id="wipe" type="button" class="block danger">Xoá toàn bộ dữ liệu</button>
+    <p class="muted small">Mọi thứ chạy trong trình duyệt. Không có server, không có analytics. Dữ liệu được mã hoá AES-256-GCM, khoá dẫn xuất bằng PBKDF2-SHA256 600.000 vòng.</p>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<template id="itemTpl">
+  <li class="item">
+    <div class="avatar" aria-hidden="true"></div>
+    <div class="meta">
+      <div class="issuer"></div>
+      <button class="code" type="button" title="Bấm để copy"></button>
+      <div class="account"></div>
+    </div>
+    <div class="side">
+      <svg class="ring" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="15" class="track"/>
+        <circle cx="18" cy="18" r="15" class="arc"/>
+      </svg>
+      <button class="next" type="button" title="Mã tiếp theo" hidden>↻</button>
+      <button class="edit icon" type="button" aria-label="Sửa">✎</button>
+    </div>
+  </li>
+</template>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
