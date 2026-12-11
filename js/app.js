@@ -1,5 +1,6 @@
 import { generate, remaining, parseAny, parseOtpauth, validate, buildOtpauth } from "./otp.js";
 import { Session, store, open as openBlob } from "./vault.js";
+import { fetchMailCode } from "./combo.js";
 
 const $ = (s) => document.querySelector(s);
 const PREFS_KEY = "otp-prefs-v1";
@@ -12,7 +13,7 @@ let editingId = null;
 
 // ---------------- helpers ----------------
 function show(screen) {
-  for (const id of ["lockScreen", "quickScreen", "mainScreen"]) $("#" + id).hidden = id !== screen;
+  for (const id of ["lockScreen", "quickScreen", "comboScreen", "mainScreen"]) $("#" + id).hidden = id !== screen;
 }
 let toastTimer;
 function toast(msg) {
@@ -137,6 +138,45 @@ $("#quickInput").addEventListener("input", () => {
   tick();
 });
 $("#quickCode").onclick = (e) => e.currentTarget.dataset.raw && copy(e.currentTarget.dataset.raw);
+
+// ---------------- lấy mã từ combo ----------------
+$("#toCombo").onclick = () => { show("comboScreen"); $("#comboInput").focus(); };
+$("#comboBack").onclick = () => {
+  $("#comboInput").value = "";
+  $("#comboOut").hidden = true;
+  $("#comboError").textContent = "";
+  showLock();
+};
+$("#comboCode").onclick = (e) => e.currentTarget.dataset.raw && copy(e.currentTarget.dataset.raw);
+
+async function runCombo() {
+  const line = $("#comboInput").value.trim();
+  const clientId = $("#comboClient").value.trim();
+  const sender = $("#comboSender").value.trim().toLowerCase();
+  $("#comboError").textContent = "";
+  $("#comboOut").hidden = true;
+  if (!line) return ($("#comboError").textContent = "Dán một dòng combo vào ô trên.");
+  const btn = $("#comboGo");
+  busy(btn, true);
+  try {
+    const r = await fetchMailCode(line, { clientId: clientId || undefined, sender: sender || "tiktok" });
+    const el = $("#comboCode");
+    el.textContent = fmt(r.code);
+    el.dataset.raw = r.code;
+    const when = r.received ? new Date(r.received).toLocaleString("vi-VN") : "";
+    $("#comboMeta").textContent =
+      `${r.mail || ""}  ·  từ ${r.from || "?"}` + (when ? `  ·  ${when}` : "");
+    $("#comboOut").hidden = false;
+  } catch (err) {
+    $("#comboError").textContent = err.message;
+  } finally {
+    busy(btn, false);
+  }
+}
+$("#comboGo").onclick = runCombo;
+$("#comboInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runCombo(); }
+});
 
 // ---------------- list ----------------
 function accounts() { return session?.data.accounts ?? []; }

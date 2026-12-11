@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="description" content="Trình tạo mã 2FA (TOTP/HOTP) chạy hoàn toàn trong trình duyệt, dữ liệu được mã hoá.">
   <title>OTP Vault</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -41,6 +41,28 @@
 
     <p id="lockError" class="error" role="alert"></p>
     <button id="toQuick" class="link" type="button">Tạo mã nhanh, không lưu →</button>
+    <button id="toCombo" class="link" type="button">Lấy mã OTP mail từ combo →</button>
+  </div>
+</section>
+
+<!-- ============ Lấy mã từ combo ============ -->
+<section id="comboScreen" class="screen center" hidden>
+  <div class="panel narrow">
+    <button id="comboBack" class="link" type="button">← Quay lại</button>
+    <h2>Lấy mã từ combo</h2>
+    <p class="muted">Dán dòng <code>user|pass|mail|pass|token|id|MailKP|cookie</code>. Dùng <b>token</b> để đọc mã OTP mới nhất trong mail. Không lưu gì cả.</p>
+    <label for="comboInput">Combo (một dòng)</label>
+    <textarea id="comboInput" class="mono" rows="3" autocomplete="off" spellcheck="false" placeholder="user|pass|mail@hotmail.com|mailpass|M.C512_...|id|kp|cookie"></textarea>
+    <label for="comboSender">Lọc người gửi</label>
+    <input id="comboSender" class="mono" autocomplete="off" spellcheck="false" value="tiktok">
+    <label for="comboClient">Client ID <span class="muted">(mặc định Office)</span></label>
+    <input id="comboClient" class="mono" autocomplete="off" spellcheck="false" value="9e5f94bc-e8a4-4e73-b8be-63364c29d753">
+    <button id="comboGo" class="primary block" type="button">Lấy mã</button>
+    <div id="comboOut" class="quick-out" hidden>
+      <div id="comboCode" class="code big" title="Bấm để copy"></div>
+      <p id="comboMeta" class="muted"></p>
+    </div>
+    <p id="comboError" class="error" role="alert"></p>
   </div>
 </section>
 

@@ -1,6 +1,6 @@
 // Offline cache for the app shell. Bump VERSION on every release.
-const VERSION = "otp-vault-v1";
-const ASSETS = ["./", "index.html", "css/style.css", "js/app.js", "js/otp.js", "js/vault.js", "icon.svg", "manifest.webmanifest"];
+const VERSION = "otp-vault-v2";
+const ASSETS = ["./", "index.html", "css/style.css", "js/app.js", "js/otp.js", "js/vault.js", "js/combo.js", "icon.svg", "manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
